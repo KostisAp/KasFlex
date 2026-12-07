@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 from mcp.server import MCPServer
+from pydantic import StrictFloat
 
 from kasflex.resources import default_config_path
 from kasflex.ui.server import UiServer
@@ -48,17 +49,18 @@ def _validate_import_caps(raw: dict[str, float] | None) -> dict[int, float]:
             raise ValueError(f"import_caps hour must be an integer 0-23, got {raw_hour!r}")
         if isinstance(raw_hour, int):
             hour = raw_hour
-        elif isinstance(raw_hour, str) and raw_hour and raw_hour.strip() == raw_hour:
-            try:
-                hour = int(raw_hour)
-            except ValueError as exc:
+        elif isinstance(raw_hour, str) and raw_hour.isascii() and raw_hour.isdigit():
+            hour = int(raw_hour)
+            if str(hour) != raw_hour:
                 raise ValueError(
-                    f"import_caps hour must be an integer 0-23, got {raw_hour!r}"
-                ) from exc
+                    f"import_caps hour must be a canonical integer 0-23, got {raw_hour!r}"
+                )
         else:
             raise ValueError(f"import_caps hour must be an integer 0-23, got {raw_hour!r}")
         if not 0 <= hour <= 23:
             raise ValueError(f"import_caps hour must be between 0 and 23, got {hour}")
+        if hour in caps:
+            raise ValueError(f"duplicate import_caps entry for hour {hour}")
 
         if isinstance(raw_kw, bool):
             raise ValueError(
@@ -103,7 +105,7 @@ def plan_day(
     prefer_stored_heat: bool = True,
     brief: str = "",
     scenario_id: str = "",
-    import_caps: dict[str, float] | None = None,
+    import_caps: dict[str, StrictFloat] | None = None,
 ) -> dict[str, Any]:
     """Create a checked 24-hour collaborative plan and its commercial position."""
     caps = _validate_import_caps(import_caps)
